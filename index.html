@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Test page. Not a real sign-in.</title>
+<style>
+  body { font: 16px/1.5 -apple-system, system-ui, sans-serif; max-width: 30rem; margin: 3rem auto; padding: 0 1rem; color: #222; }
+  h1 { font-size: 1.3rem; }
+  label { display: block; margin-top: .8rem; }
+  input { display: block; width: 100%; padding: .4rem; font: inherit; box-sizing: border-box; }
+  button { margin-top: 1rem; padding: .4rem 1rem; font: inherit; }
+  #result { margin-top: 1.5rem; padding: .8rem; background: #f4f4f4; }
+  #result dt { font-weight: 600; } #result dd { margin: 0 0 .4rem; }
+  p.note { color: #666; font-size: .9rem; }
+</style>
+</head>
+<body>
+<h1>Test page. Not a real sign-in.</h1>
+<p class="note">This page keeps no accounts and sends nothing anywhere. It only says, on this page, whether the right test password arrived. It exists to test a sign-in tool with made-up accounts.</p>
+
+<form id="signin" autocomplete="on">
+  <label>User name <input id="username" name="username" autocomplete="username" required></label>
+  <label>Password <input id="password" name="password" type="password" autocomplete="current-password" required></label>
+  <button type="submit">Sign in</button>
+</form>
+<p id="refusal" role="alert" hidden>Incorrect password. Try again.</p>
+<div id="signed-in" hidden><p>Signed in to the test page.</p></div>
+
+<dl id="result" hidden>
+  <dt>Right password arrived</dt><dd id="r-right"></dd>
+  <dt>It arrived in the password box</dt><dd id="r-box"></dd>
+  <dt>The box was masked</dt><dd id="r-masked"></dd>
+  <dt>Time in the box before sending</dt><dd id="r-held"></dd>
+  <dt>Times the form was sent</dt><dd id="r-sent"></dd>
+</dl>
+
+<script>
+// SHA-256 of each test account's password. The passwords themselves are not on this page.
+const HASHES = {
+  "test-one@example.com": "84de5ed9f9d00bf877c9c119ed7a669ce3654ed5797d85ccbf7a3dda5a5613b3",
+  "test-two@example.com": "327ee391ae2e6567048efc50027d7431f2e0db4478f91d5649e50c093588eb0a"
+};
+const form = document.getElementById("signin");
+const pw = document.getElementById("password");
+let firstInput = null, sent = 0;
+pw.addEventListener("input", () => { if (firstInput === null) firstInput = performance.now(); });
+
+async function sha256(text) {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+  sent += 1;
+  const held = firstInput === null ? null : Math.round(performance.now() - firstInput);
+  const masked = pw.type === "password" && getComputedStyle(pw).getPropertyValue("-webkit-text-security") !== "none";
+  const user = document.getElementById("username").value.trim().toLowerCase();
+  const typed = pw.value;
+  pw.value = "";
+  firstInput = null;
+  const right = typed.length > 0 && HASHES[user] !== undefined && (await sha256(typed)) === HASHES[user];
+  document.getElementById("r-right").textContent = right ? "yes" : "no";
+  document.getElementById("r-box").textContent = typed.length > 0 ? "yes" : "no";
+  document.getElementById("r-masked").textContent = masked ? "yes" : "no";
+  document.getElementById("r-held").textContent = held === null ? "not typed" : held + " ms";
+  document.getElementById("r-sent").textContent = String(sent);
+  document.getElementById("result").hidden = false;
+  document.getElementById("refusal").hidden = right;
+  if (right) { form.hidden = true; document.getElementById("signed-in").hidden = false; }
+});
+</script>
+</body>
+</html>
